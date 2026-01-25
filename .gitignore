@@ -1,4 +1,9 @@
-python/
-python-del/
-/capturescreen.cpp
-/paddleocrtask.cpp
+﻿/.qtc
+/.qtcreator
+/temp
+/out
+/Output
+/build
+/vcpkg.D.vcpkg.1.0.0.nupkg
+*.log
+/.vs

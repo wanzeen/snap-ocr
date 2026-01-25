@@ -1,4 +1,4 @@
-#include "winhookwidget.h"
+﻿#include "winhookwidget.h"
 #include "globalsignals.h"
 #ifdef Q_OS_WIN
 static HHOOK m_hHook;
@@ -59,7 +59,7 @@ WinHookWidget::WinHookWidget(QWidget *parent):QWidget(parent) {
         m_hHook = SetWindowsHookEx(WH_KEYBOARD_LL, KeyboardHookCallback, GetModuleHandle(NULL), 0);
         if (m_hHook == NULL)
         {
-            qDebug() << "Failed to install keyboard hook.";
+            qWarning() << "Failed to install keyboard hook.";
         }
         hide();
 

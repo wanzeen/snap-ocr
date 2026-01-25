@@ -27,14 +27,18 @@ signals:
     void signalMessageResult(QString content,int code);
     // 程序处理的提示消息
     void globalSignalNoteMessage(QString message);
-    void signalOcrRegionSelected(QVector<QVector<QPointF>> *boxes);
+    void signalOcrRegionSelected(const QVector<QVector<QPointF>> &boxes);
 public:
     GlobalSignals();
-    static GlobalSignals* instance();
+    // static GlobalSignals* instance();
+    static GlobalSignals* instance() {
+        static GlobalSignals instance; // 局部静态对象
+        return &instance;
+    }
     void sendSignalEvent(int eventType);
-    void sendOcrRegionSelected(QVector<QVector<QPointF>> *boxes);
+    void sendOcrRegionSelected(const QVector<QVector<QPointF>> &boxes);
     void sendMessageResult(QString &content,int code = MessageCode::OCR_OK);
-private:
-    static GlobalSignals* globalInstance;
+// private:
+    // static GlobalSignals* globalInstance;
 };
 #endif // GLOBALSIGNALS_H

@@ -1,5 +1,7 @@
-<RCC>
+﻿<RCC>
     <qresource prefix="/">
-        <file>icons/FutureOCR.ico</file>
+        <file>icons/app.ico</file>
+		 <file>icons/file_copy.svg</file>
+		<file>icons/image_copy.svg</file>
     </qresource>
 </RCC>

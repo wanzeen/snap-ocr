@@ -1,66 +1,128 @@
-cmake_minimum_required(VERSION 3.5)
+﻿cmake_minimum_required(VERSION 3.5)
 
-project(FutureOCR VERSION 0.1 LANGUAGES CXX)
+project(SnapOCR VERSION 0.1 LANGUAGES CXX)
 
+ message(STATUS "project-name:${PROJECT_NAME}")
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
+# set(CMAKE_PREFIX_PATH "C:/Qt/6.10.1/mingw_64")  # Windows 示例
+
+#find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
+#find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core)
+find_package(Qt${QT_VERSION_MAJOR}
+    COMPONENTS
+        Core
+        Gui
+        Widgets
+)
+qt_standard_project_setup()
 
 #################### 链接 Python库  #####################
 # 设置编译器标志
 # set(CMAKE_CXX_FLAGS_DEBUG "-g -O0")
 # set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
-# Debug 构建类型下的配置
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(PYTHON_HOME "D:/User/Qt/QtProject/FutureOCR/python/Python312")
-    message(STATUS "Pyhon Debug..")
+if(NOT DEFINED ENV{VCPKG_HOME})
+    set(ENV{VCPKG_HOME} "D:/vcpkg")
 endif()
-if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    set(PYTHON_HOME "D:/User/Python/Python312")
-    message(STATUS "Pyhon Release...")
-    # 添加优化相关的配置
-    add_definitions(-DOPTIMIZE_MODE)
-endif()
+
+
+
 # 添加调试相关的配置
 add_definitions(-DDEBUG_MODE)
-# 其他 Debug 模式下的配置
-set(Python3_ROOT_DIR ${PYTHON_HOME})
-# set(Python3_FIND_STRATEGY LOCATION)
-# set(Python3_ROOT_DIR D:/User/Python/Python/Python311) # 修改为您的 Python3 安装路径
-set(Python3_INCLUDE_DIRS ${PYTHON_HOME}/include)
-# find_package(Python3 COMPONENTS Interpreter Development)
-# set(Python3_DIR "D:/User/vcpkg/packages/python3_x64-windows/share/python3")
-set(Python3_LIBRARIES ${PYTHON_HOME}/libs)
-set(Python3_DLL_DIR ${PYTHON_HOME})
-include_directories(${PYTHON_HOME}/include)
-link_directories(${PYTHON_HOME}/libs)
-find_package(Python3 COMPONENTS Development REQUIRED)
 
+
+ # set(VCPKG_HOME "D:/export-tesseract")
+ # 先把环境变量转换成 CMake 风格路径
+ # 如果通过 -D 传递了 CMake 变量，就用它，否则 fallback 到环境变量
+ if(NOT DEFINED VCPKG_HOME OR VCPKG_HOME STREQUAL "")
+     if(DEFINED ENV{VCPKG_HOME})
+         message(status "VCPKG_HOME set!")
+         set(VCPKG_HOME "$ENV{VCPKG_HOME}")
+     else()
+         message(FATAL_ERROR "VCPKG_HOME not set!")
+     endif()
+ endif()
+
+ set(VCPKG_INSTALLED_DIR "${VCPKG_HOME}/vcpkg_installed")
+ set(OpenJPEG_DIR "${VCPKG_INSTALLED_DIR}/x64-windows/share/openjpeg")
+ message(STATUS "vcpkg home: ${VCPKG_HOME}")
+
+# set(VCPKG_HOME "D:/vcpkg")
 
 #################### 链接 tesseract库 #####################
-set(OpenJPEG_DIR "D:/User/vcpkg/installed/x64-windows/share/openjpeg")
+
+
+# 拷 vcpkg DLL 到 exe 目录
+
+function(copy_vcpkg_dll target dll_name)
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        
+        set(dll_debug "${VCPKG_INSTALLED_DIR}/x64-windows/debug/bin/${dll_name}d.dll")
+        set(dll_debug_fallback "${VCPKG_INSTALLED_DIR}/x64-windows/debug/bin/${dll_name}.dll")
+
+        if(EXISTS ${dll_debug})
+            set(dll_to_copy ${dll_debug})
+        elseif(EXISTS ${dll_debug_fallback})
+            set(dll_to_copy ${dll_debug_fallback})
+        elseif(EXISTS "${VCPKG_INSTALLED_DIR}/x64-windows/bin/${dll_name}.dll")
+            set(dll_to_copy "${VCPKG_INSTALLED_DIR}/x64-windows/bin/${dll_name}.dll")
+        else()
+            message(FATAL_ERROR "DLL not found for Debug: ${dll_name}")
+        endif()
+    else()
+        set(dll_release "${VCPKG_INSTALLED_DIR}/x64-windows/bin/${dll_name}.dll")
+        if(EXISTS ${dll_release})
+            set(dll_to_copy ${dll_release})
+        else()
+            message(FATAL_ERROR "DLL not found for Release: ${dll_name}")
+        endif()
+    endif()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E echo "Copying ${dll_to_copy} to $<TARGET_FILE_DIR:${target}>"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${dll_to_copy}"
+                $<TARGET_FILE_DIR:${target}>
+        )
+        # add_custom_command(TARGET ${target} POST_BUILD
+        #     COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        #         "${VCPKG_INSTALLED_DIR}/x64-windows/bin/${dll_name}.dll"
+        #         $<TARGET_FILE_DIR:${target}>
+        # )
+
+endfunction()
+
+
+
+
+
+# find_package(OpenJPEG REQUIRED)
+
 find_package(OpenJPEG CONFIG REQUIRED)
 
-set(WebP_DIR "D:/User/vcpkg/installed/x64-windows/share/WebP")
 
-set(CURL_INCLUDE_DIR "D:/User/vcpkg/packages/curl_x64-windows/include")
+ # find_package(OpenJPEG CONFIG REQUIRED)
 
-set(LibArchive_INCLUDE_DIR "D:/User/vcpkg/packages/libarchive_x64-windows/include")
-set(LibArchive_LIBRARY "D:/User/vcpkg/packages/libarchive_x64-windows/lib/archive.lib")
+set(WebP_DIR "${VCPKG_INSTALLED_DIR}/x64-windows/share/WebP")
 
-set(Leptonica_DIR "D:/User/vcpkg/installed/x64-windows/share/leptonica")
+set(CURL_INCLUDE_DIR "${VCPKG_HOME}/packages/curl_x64-windows/include")
+
+set(LibArchive_INCLUDE_DIR "${VCPKG_HOME}/packages/libarchive_x64-windows/include")
+set(LibArchive_LIBRARY "${VCPKG_HOME}/packages/libarchive_x64-windows/lib/archive.lib")
+
+set(Leptonica_DIR "${VCPKG_INSTALLED_DIR}/x64-windows/share/leptonica")
 find_package(Leptonica CONFIG REQUIRED)
 message(STATUS "building leptonica")
 
-set(Tesseract_DIR "D:/User/vcpkg/installed/x64-windows/share/tesseract")
-set(Tesseract_INCLUDE_DIR "D:/User/vcpkg/packages/tesseract_x64-windows/include")
+set(Tesseract_DIR "${VCPKG_INSTALLED_DIR}/x64-windows/share/tesseract")
+set(Tesseract_INCLUDE_DIR "${VCPKG_HOME}/packages/tesseract_x64-windows/include")
 find_package(Tesseract CONFIG REQUIRED)
 message(STATUS "building tesseract")
 
@@ -82,53 +144,21 @@ set(PROJECT_SOURCES
         imagetool.cpp
         logspace.h
         logspace.cpp
-
+        resources.qrc
+        configmanager.h
+        configmanager.cpp
+        configitem.h
+        apppaths.h
+        apppaths.cpp
+        preferencedialog.h
+        preferencedialog.cpp
+#        screenoverlay.h
 )
 
-# set(BOOST_ROOT "D:/User/vcpkg/packages/boost-interprocess_x64-windows")  # 替换为 Boost 安装路径
-# set(BOOST_ROOT "D:/User/vcpkg/packages")  # 替换为 Boost 安装路径
-# set(Boost_DIR "")
-# set(Boost_INCLUDE_DIR "D:/User/vcpkg/installed/x64-windows/include")
-# 设置 Boost 的路径，如果你使用 vcpkg，直接引用 vcpkg 的安装路径
-# set(Boost_INCLUDE_DIR "D:/path/to/boost/include")  # Boost 头文件路径
-# set(Boost_LIBRARY_DIR "D:/User/vcpkg/installed/x64-windows/lib")  # Boost 库文件路径
-# set(BOOST_ROOT "D:/User/vcpkg/installed/x64-windows")
-# set(BOOST_LIBRARYDIR "D:/User/vcpkg/installed/x64-windows/lib")
-# include_directories(${Boost_INCLUDE_DIRS})
-# set(Boost_INCLUDE_DIR "D:/User/vcpkg/packages/boost-interprocess_x64-windows/include")
-# set(BOOST_LIBRARYDIR "D:/User/vcpkg/packages/boost-interprocess_x64-windows/stage/lib")
-# find_package(Boost REQUIRED COMPONENTS interprocess)
-# set(BOOST_ROOT "D:/User/Qt/boost_1_87_0/boost")
-# set(BOOST_INCLUDE_DIR "${BOOST_ROOT}")
-# set(BOOST_LIBRARYDIR "${BOOST_ROOT}/lib")
-# set(BOOST_LIBRARYDIR "D:/User/vcpkg/installed/x64-windows/lib")
-# find_package(Boost REQUIRED COMPONENTS system filesystem interprocess)
-# include_directories("D:/User/vcpkg/installed/x64-windows/include")
-
-# if (Boost_FOUND)
-#     message(STATUS "Boost found: ${Boost_INCLUDE_DIRS}")
-#     include_directories(${Boost_INCLUDE_DIRS})  # 包含 Boost 头文件目录
-#     link_directories(${Boost_LIBRARY_DIR})  # 设置 Boost 库目录
-# else()
-#     message(FATAL_ERROR "Boost not found!")
-# endif()
-
-# find_package(Boost REQUIRED [COMPONENTS <libs>...])
-# target_link_libraries(main PRIVATE Boost::boost Boost::<lib1> Boost::<lib2> ...)
-
-# add_executable(shared_memory_example main.cpp)
-# target_link_libraries(shared_memory_example Boost::Boost)
-
-
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
-    qt_add_executable(FutureOCR
+    qt_add_executable(${PROJECT_NAME}
         MANUAL_FINALIZATION
         ${PROJECT_SOURCES}
-        resources.qrc
-        pythonhandler.h pythonhandler.cpp
-        pythreadstatelock.h pythreadstatelock.cpp
-        paddleocrtask.h paddleocrtask.cpp
-        README.md
     )
 # Define target properties for Android with Qt 6 as:
 #    set_property(TARGET FutureOCR APPEND PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
@@ -136,42 +166,119 @@ if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
 # For more information, see https://doc.qt.io/qt-6/qt-add-executable.html#target-creation
 else()
     if(ANDROID)
-        add_library(FutureOCR SHARED
+        add_library(${PROJECT_NAME} SHARED
             ${PROJECT_SOURCES}
         )
 # Define properties for Android with Qt 5 after find_package() calls as:
 #    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
     else()
-        add_executable(FutureOCR
+        add_executable(${PROJECT_NAME}
             ${PROJECT_SOURCES}
         )
     endif()
 endif()
 
-target_link_libraries(FutureOCR PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
+target_sources(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}.rc)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
+# target_link_libraries(${PROJECT_NAME} PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
 
-# file:///D:/User/vcpkg/packages/opencv4_x64-windows/debug/bin/opencv_highgui4d.dll
+target_link_libraries(${PROJECT_NAME}
+    PUBLIC
+        Qt::Core
+        Qt::Gui
+        Qt::Widgets
+)
+
+
 target_link_libraries(${PROJECT_NAME} PRIVATE Tesseract::libtesseract)
+copy_vcpkg_dll(${PROJECT_NAME} tesseract53)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE leptonica)
 
-# target_link_libraries(${PROJECT_NAME} PRIVATE Boost::boost Boost::interprocess)
+copy_vcpkg_dll(${PROJECT_NAME} leptonica-1.84.1)
+copy_vcpkg_dll(${PROJECT_NAME} archive)
+copy_vcpkg_dll(${PROJECT_NAME} openjp2)
+copy_vcpkg_dll(${PROJECT_NAME} gif)
+copy_vcpkg_dll(${PROJECT_NAME} jpeg62)
+copy_vcpkg_dll(${PROJECT_NAME} libpng16)
+copy_vcpkg_dll(${PROJECT_NAME} tiff)
+copy_vcpkg_dll(${PROJECT_NAME} libwebpmux)
+copy_vcpkg_dll(${PROJECT_NAME} libwebp)
+copy_vcpkg_dll(${PROJECT_NAME} bz2)
+copy_vcpkg_dll(${PROJECT_NAME} liblzma)
+copy_vcpkg_dll(${PROJECT_NAME} lz4)
+copy_vcpkg_dll(${PROJECT_NAME} zstd)
+copy_vcpkg_dll(${PROJECT_NAME} libsharpyuv)
+copy_vcpkg_dll(${PROJECT_NAME} zlib1)
+copy_vcpkg_dll(${PROJECT_NAME} libcurl)
+copy_vcpkg_dll(${PROJECT_NAME} libcrypto-3-x64)
 
-# target_link_libraries(${PROJECT_NAME} PRIVATE pybind11::headers)
 
-# target_link_libraries(${PROJECT_NAME} PRIVATE Python3::Python)
-# target_include_directories(${PROJECT_NAME} PRIVATE ${Python3_INCLUDE_DIRS})
-# target_link_libraries(${PROJECT_NAME} PRIVATE python3 python311)
-# target_include_directories(${PROJECT_NAME} PRIVATE ${Python3_INCLUDE_DIR})
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    target_link_libraries(${PROJECT_NAME} PRIVATE python312_d)
+# if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+# 复制 tessdata 目录到可执行文件所在目录
+# add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+#     COMMAND ${CMAKE_COMMAND} -E copy_directory
+#     "${CMAKE_SOURCE_DIR}/tessdata"
+#     "$<TARGET_FILE_DIR:${PROJECT_NAME}>/tessdata"
+#     COMMENT "复制训练数据文件..."
+# )
+# endif()
+
+message(STATUS "tessdata: ${CMAKE_SOURCE_DIR}/tessdata")
+
+
+# 使用 file(COPY) 更安全，支持更多选项
+if(EXISTS "${CMAKE_SOURCE_DIR}/tessdata")
+    # 确保目标目录存在
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/tessdata"
+    )
+    
+    # 复制文件
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/tessdata"
+        "$<TARGET_FILE_DIR:${PROJECT_NAME}>/tessdata"
+        COMMENT "复制 Tesseract OCR 训练数据..."
+    )
 endif()
-if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    target_link_libraries(${PROJECT_NAME} PRIVATE python312)
+
+set(QT_BIN_DIR "C:/Qt/6.8.3/msvc2022_64/bin")
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND "${QT_BIN_DIR}/windeployqt.exe"
+            "$<TARGET_FILE:${PROJECT_NAME}>"
+            $<$<CONFIG:Debug>:--debug>
+            $<$<CONFIG:Release>:--release>
+)
+
+# MSVC 运行时库复制（放在 add_executable 之后）
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)  # 64位程序
+    # MSVC Redist 目录路径
+    set(REDIST_DIR "C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64")
+    message(STATUS "REDIST_DIR：${REDIST_DIR}")
+
+    # 复制3个必要的DLL
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy "${REDIST_DIR}/VCRUNTIME140.dll" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+        COMMAND ${CMAKE_COMMAND} -E copy "${REDIST_DIR}/MSVCP140.dll" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"  
+        COMMAND ${CMAKE_COMMAND} -E copy "${REDIST_DIR}/VCRUNTIME140_1.dll" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+        COMMENT "部署 MSVC 运行时库"
+        VERBATIM
+    )
 endif()
+
+# 拷贝 icons 到 release
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    ${CMAKE_SOURCE_DIR}/icons $<TARGET_FILE_DIR:${PROJECT_NAME}>/icons
+)
+
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy
+    ${CMAKE_SOURCE_DIR}/LICENSE.txt $<TARGET_FILE_DIR:${PROJECT_NAME}>/LICENSE.txt
+)
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
 # If you are developing for iOS or macOS you should consider setting an
@@ -179,7 +286,7 @@ endif()
 if(${QT_VERSION} VERSION_LESS 6.1.0)
   set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.FutureOCR)
 endif()
-set_target_properties(FutureOCR PROPERTIES
+set_target_properties(${PROJECT_NAME} PROPERTIES
     ${BUNDLE_ID_OPTION}
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
@@ -188,30 +295,13 @@ set_target_properties(FutureOCR PROPERTIES
 )
 
 include(GNUInstallDirs)
-install(TARGETS FutureOCR
+install(TARGETS ${PROJECT_NAME}
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
 if(QT_VERSION_MAJOR EQUAL 6)
-    qt_finalize_executable(FutureOCR)
+    qt_finalize_executable(${PROJECT_NAME})
 endif()
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    message(STATUS "copy Pyhton3 dll...")
-    message(STATUS "save dll position: ${CMAKE_BINARY_DIR}")
-    ADD_CUSTOM_COMMAND(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy "${Python3_DLL_DIR}/python312_d.dll" "${CMAKE_BINARY_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E copy "${Python3_DLL_DIR}/python3_d.dll" "${CMAKE_BINARY_DIR}"
-    )
-endif()
-
-if(CMAKE_BUILD_TYPE STREQUAL "Release")
-    ADD_CUSTOM_COMMAND(TARGET ${PROJECT_NAME} POST_BUILD
-    # DEBUG
-    COMMENT "Copying dll" VERBATIM
-    COMMAND ${CMAKE_COMMAND} -E copy "${Python3_DLL_DIR}/python312.dll" "${CMAKE_BINARY_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E copy "${Python3_DLL_DIR}/python3.dll" "${CMAKE_BINARY_DIR}"
-    )
-endif()

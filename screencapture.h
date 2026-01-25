@@ -1,4 +1,4 @@
-#ifndef SCREENCAPTURE_H
+﻿#ifndef SCREENCAPTURE_H
 #define SCREENCAPTURE_H
 
 #include <QDebug>
@@ -15,6 +15,11 @@
 #include <QPushButton>
 #include <QTimer>
 #include <QMainWindow>
+//#include "screenoverlay.h"
+//struct ScreenItem {
+//    QScreen* screen;
+//    QPixmap  pixmap;   // 原始 grabWindow，保留 DPR
+//};
 
 //截屏状态
 enum OperateState{
@@ -34,12 +39,14 @@ class ScreenCapture:public QWidget
     Q_OBJECT
 signals:
     //截图完成
-    void signalCaptureFinished(QPixmap catureImage);
+    void signalCaptureFinished(const QImage &catureImage);
     void signalCaptureCancel();
+
 public:
     ScreenCapture(QWidget *parent=nullptr);
     void initScreenPixmap();
     void setCapturePreference(bool isAutoOcr);
+
 protected:
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -48,16 +55,27 @@ protected:
     // 快捷键
     void keyPressEvent(QKeyEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
+
+    // 逻辑坐标转物理坐标（核心）
+    QPoint logicalToPhysicalPoint(const QPoint &logicalPoint);
+    QRect logicalToPhysicalRect(const QRect &logicalRect);
+     QPixmap captureScreenArea(const QRect &logicalRect);
+    void drawSelectionInfo(QPainter &painter, const QRect &selectionRect);
+
+
 private:
-    QPixmap windowPixmap;
-    QPainter painter;
+    QPixmap m_fullScreenPixmap;
+    // QPainter painter;
     OperateState currentOperate;
     QPoint startPoint;
     QPoint endPoint;
     QRect lastRect;
+    qreal scaleFactor = 1.0;
     bool isDoubleClick = false;
     bool isAutoOcr = false;
-    // QGraphicsScene *scene ;
+    //QList<ScreenItem> items;
+    //QList<ScreenOverlay*> overlays;
+    void sendScreenImage(const QPixmap &pixmap);
 };
 
 #endif // SCREENCAPTURE_H
