@@ -76,7 +76,7 @@ Copyright © 2006–2023 Google LLC
 
 SnapOCR 适合程序员日常使用，也可作为普通用户的轻量 OCR 工具。如用于特殊字体、大批量文档或复杂排版场景，建议结合人工校对使用。
 
-## 📷 截图预览
+## 截图预览
 
 ### 主界面
 ![SnapOCR Main Window](screenshots/main.png)
@@ -85,5 +85,18 @@ SnapOCR 适合程序员日常使用，也可作为普通用户的轻量 OCR 工�
 ### 截屏识别
 ![Screen Capture OCR](screenshots/capture.png)
 
-### 识别结果示例
-![OCR Result](screenshots/result.png)
+### 选中识别
+![OCR Result](screenshots/select.png)
+
+### 快捷键
+
+![OCR Result](screenshots/help.png)
+
+### 设置
+
+![OCR Result](screenshots/settings.png)
+
+
+
+
+
